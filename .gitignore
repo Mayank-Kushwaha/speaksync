@@ -1,0 +1,21 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Vercel local state
+.vercel/
+
+# voice recordings used for accuracy tests stay on this machine
+samples/
+
+# logs and editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

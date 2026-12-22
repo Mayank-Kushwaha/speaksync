@@ -1,0 +1,23 @@
+{
+  "name": "speaksync",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dictate on your phone, paste on your PC. English, Hindi and Hinglish speech-to-text synced across devices.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.0.2",
+    "vite": "7.3.8"
+  }
+}
