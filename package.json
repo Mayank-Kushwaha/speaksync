@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test": "node --test",
     "eval": "node scripts/eval.mjs run",
-    "eval:init": "node scripts/eval.mjs init"
+    "eval:init": "node scripts/eval.mjs init",
+    "check-key": "node scripts/check-key.mjs"
   },
   "dependencies": {
     "react": "19.1.1",
