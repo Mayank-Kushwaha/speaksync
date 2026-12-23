@@ -5,17 +5,7 @@ import { corpusRate } from '../lib/metrics.js';
 import { ROMAN_PROMPT } from '../lib/prompt.js';
 
 // Upload types Groq accepts, per its speech-to-text docs.
-export const AUDIO_TYPES = {
-  '.flac': 'audio/flac',
-  '.m4a': 'audio/mp4',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'audio/mp4',
-  '.mpeg': 'audio/mpeg',
-  '.mpga': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.wav': 'audio/wav',
-  '.webm': 'audio/webm',
-};
+export { EXT_TO_MIME as AUDIO_TYPES } from '../lib/audio-types.js';
 
 // Ordered so consecutive requests alternate between models; each model has its
 // own per-minute limit, so the waits overlap.

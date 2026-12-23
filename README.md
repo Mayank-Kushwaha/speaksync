@@ -6,7 +6,37 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 
 ## Status
 
-Task 1 (accuracy test harness) is done. The app itself starts in task 2.
+- Task 1 (accuracy test): done. `whisper-large-v3` + `language=en` + the Roman Hinglish prompt won with 10.6% WER and 100% Roman output.
+- Task 2 (transcribe API): done. `npm run dev`, open the page, upload a recording, get clean Roman text back.
+- Next: task 3, recording in the browser.
+
+## Transcribe API
+
+`POST /api/transcribe` with the raw audio as the body and its `Content-Type` (`audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`, `audio/flac`). Up to 4 MB.
+
+```json
+{
+  "text": "Login page ka button mobile par chota dikh raha hai, usko thoda bada karto.",
+  "raw": "…Whisper's original text…",
+  "durationSec": 8.9,
+  "droppedSegments": 0,
+  "transliterated": false,
+  "model": "whisper-large-v3",
+  "groqMs": 2504,
+  "totalMs": 2530
+}
+```
+
+What it does to the Whisper output (`lib/cleanup.js`):
+
+- Drops segments invented over silence, using Whisper's own rule (`no_speech_prob > 0.6` and `avg_logprob < -1.0`) and repetition loops (`compression_ratio > 2.4`). Phrases like "Thank you." are dropped only when the segment already looks like silence.
+- Removes filler sounds (um, uh, erm, hmm).
+- Converts any Devanagari to Hinglish-style Roman (`lib/transliterate.js`) as a safety net.
+- Fixes spacing around punctuation and capitalises the first letter.
+
+Errors come back as `{ "error": "…" }`: 405 (not POST), 413 (over 4 MB), 415 (not audio), 429 with `Retry-After` (Groq rate limit), 502 (Groq failed). There is no turbo fallback, because turbo translated Hindi into English in task 1.
+
+The API refuses to run on a Vercel deployment (503) until sign-in exists in task 4, so the Groq key can't be used by anyone who finds the URL. Locally, `npm run dev` serves it through Vite, so no Vercel CLI is needed.
 
 ## Stack
 
@@ -35,7 +65,8 @@ Audio goes to Groq only. No other AI service receives raw audio.
 
 ```bash
 npm install
-npm run dev
+npm run check-key   # confirms the Groq key, uses no audio quota
+npm run dev         # http://localhost:5173
 npm test
 ```
 

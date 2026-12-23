@@ -1,6 +1,56 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
+// Mirrors the Vercel function in `npm run dev`, so no extra CLI is needed.
+// The handler is loaded through Vite, so edits to lib/ apply without a restart.
+function apiDevServer(env) {
+  const MAX_BODY = 4 * 1024 * 1024 + 1; // one byte over the limit lets the handler answer 413
+
+  return {
+    name: 'speaksync-api-dev',
+    configureServer(server) {
+      server.middlewares.use('/api/transcribe', async (req, res) => {
+        try {
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > MAX_BODY) break;
+            chunks.push(chunk);
+          }
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(req.headers)) {
+            if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+          }
+          const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+          const request = new Request(`http://localhost${req.originalUrl}`, {
+            method: req.method,
+            headers,
+            body: hasBody ? Buffer.concat(chunks) : undefined,
+          });
+
+          const { handleTranscribe } = await server.ssrLoadModule('/lib/transcribe-handler.js');
+          const response = await handleTranscribe(request, { env });
+
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (err) {
+          server.config.logger.error(`api/transcribe: ${err.stack || err}`);
+          res.statusCode = 500;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ error: 'Dev server error.' }));
+        }
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  // '' loads every variable from .env, not only VITE_*. They are passed to the
+  // dev API only; nothing here reaches the client bundle.
+  const env = loadEnv(mode, process.cwd(), '');
+  return {
+    plugins: [react(), apiDevServer(env)],
+  };
 });
