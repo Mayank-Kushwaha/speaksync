@@ -9,7 +9,32 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 - Task 1 (accuracy test): done. `whisper-large-v3` + `language=en` + the Roman Hinglish prompt won with 10.6% WER and 100% Roman output.
 - Task 2 (transcribe API): done. `npm run dev`, open the page, upload a recording, get clean Roman text back.
 - Task 3 (recorder): done. Tap the mic, speak, tap again; the text appears below.
-- Next: task 4, GitHub sign-in.
+- Task 4 (sign-in): done. GitHub sign-in through Supabase; the API only serves GitHub accounts on `ALLOWED_GITHUB_IDS`.
+- Next: task 5, realtime sync to the PC.
+
+## Sign-in setup (one time)
+
+1. **Supabase project:** create a free project at https://supabase.com/dashboard. From **Project Settings → API Keys**, copy the Project URL and the **publishable** key (`sb_publishable_…`) into `.env` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Don't use the secret key; the app never needs it.
+2. **GitHub OAuth app:** in Supabase open **Authentication → Sign In / Providers → GitHub** and copy the **Callback URL** (`https://<project-ref>.supabase.co/auth/v1/callback`). Then at https://github.com/settings/developers choose **New OAuth App**:
+   - Application name: `SpeakSync`
+   - Homepage URL: `http://localhost:5173`
+   - Authorization callback URL: the Supabase callback URL
+   - Leave **Enable Device Flow** unchecked, register, then **Generate a new client secret**.
+3. **Connect them:** back in Supabase's GitHub provider, turn it on, paste the Client ID and Client Secret, and save.
+4. **Redirect URLs:** in **Authentication → URL Configuration** set Site URL to `http://localhost:5173` and add these Redirect URLs:
+   - `http://localhost:5173/**`
+   - `https://<pc-wifi-ip>:5173/**` (for the phone, e.g. `https://10.211.64.78:5173/**`)
+5. **Allow-list:** set `ALLOWED_GITHUB_IDS` in `.env` to your GitHub numeric id (`gh api users/<login> --jq .id`).
+6. Restart `npm run dev` / `npm run dev:phone`, sign in once on each device.
+7. **Lock it:** after your first sign-in, turn off **Allow new users to sign up** in Supabase (Authentication → Sign In / Providers → User Signups). The allow-list already blocks other accounts from the API; this also stops them creating accounts at all.
+
+### How the check works
+
+- The browser signs in with GitHub (PKCE flow) and sends its Supabase access token with every upload.
+- The API asks Supabase who the token belongs to (`GET /auth/v1/user`) before reading the audio, so strangers can't spend bandwidth or Groq quota.
+- It matches the GitHub numeric id from the user's **identities**, which only the auth server writes. It ignores `user_metadata`, because users can edit that themselves.
+- An empty allow-list allows no one. A verified token is trusted for 60 seconds to save a round trip per clip.
+- With no Supabase settings the app runs in local-only mode, and the API refuses to run on Vercel.
 
 ## Recording on your phone
 

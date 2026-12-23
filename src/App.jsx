@@ -1,165 +1,53 @@
-import { useState } from 'react';
-import { mimeForFileName } from '../lib/audio-types.js';
-import { formatClock, levelPercent, MAX_RECORDING_MS, shouldSend } from '../lib/recorder-utils.js';
-import { transcribeBlob } from './api.js';
-import { useRecorder } from './useRecorder.js';
+import { useAuth } from './useAuth.js';
+import Recorder from './Recorder.jsx';
 
-const BOOST_KEY = 'speaksync:boost';
-
-function MicIcon() {
+function GitHubIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true">
-      <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" />
+    <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
     </svg>
-  );
-}
-
-function StopIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor" aria-hidden="true">
-      <rect x="6" y="6" width="12" height="12" rx="2" />
-    </svg>
-  );
-}
-
-function Transcript({ item }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(item.text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard blocked; the text stays selectable */
-    }
-  }
-  return (
-    <li className="item">
-      <p className="item-text">{item.text || <span className="muted">(no words recognised)</span>}</p>
-      <div className="row">
-        <button type="button" className="small" onClick={copy} disabled={!item.text}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-        <span className="muted">
-          {item.durationSec?.toFixed(1)} s · {(item.bytes / 1024).toFixed(0)} KB · {item.roundTripMs} ms
-        </span>
-      </div>
-    </li>
   );
 }
 
 export default function App() {
-  const [boost, setBoost] = useState(() => localStorage.getItem(BOOST_KEY) !== 'off');
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [items, setItems] = useState([]);
-
-  async function send(blob, contentType) {
-    setBusy(true);
-    setNotice('');
-    const started = performance.now();
-    try {
-      const data = await transcribeBlob(blob, contentType);
-      const item = { ...data, bytes: blob.size, roundTripMs: Math.round(performance.now() - started), id: crypto.randomUUID() };
-      setItems((list) => [item, ...list].slice(0, 20));
-    } catch (err) {
-      setNotice(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const rec = useRecorder({
-    boost,
-    onClip(blob, stats) {
-      if (!shouldSend(stats)) {
-        setNotice('No speech detected, so nothing was sent. Speak closer to the mic or turn on voice boost.');
-        return;
-      }
-      if (stats.capped) setNotice('Stopped at the 5-minute limit.');
-      send(blob);
-    },
-  });
-
-  const recording = rec.state === 'recording';
-  const toggle = () => (recording ? rec.stop() : rec.start());
-
-  function setBoostPref(on) {
-    setBoost(on);
-    localStorage.setItem(BOOST_KEY, on ? 'on' : 'off');
-  }
+  const auth = useAuth();
 
   return (
     <main className="shell">
-      <h1>SpeakSync</h1>
-      <p className="muted">Tap, speak in English, Hindi or Hinglish, tap again.</p>
-
-      <section className="recorder" aria-label="Recorder">
-        <button
-          type="button"
-          className={`mic ${recording ? 'live' : ''}`}
-          onClick={toggle}
-          disabled={rec.state === 'starting' || busy}
-          aria-pressed={recording}
-          aria-label={recording ? 'Stop recording' : 'Start recording'}
-        >
-          {recording ? <StopIcon /> : <MicIcon />}
-        </button>
-
-        <div className="meter" aria-hidden="true">
-          <div className="meter-fill" style={{ width: `${recording ? levelPercent(rec.level) : 0}%` }} />
+      <header className="top">
+        <div>
+          <h1>SpeakSync</h1>
+          <p className="muted">Tap, speak in English, Hindi or Hinglish, tap again.</p>
         </div>
+        {auth.state === 'signed-in' && (
+          <button type="button" className="small ghost" onClick={auth.signOut}>
+            Sign out{auth.login ? ` ${auth.login}` : ''}
+          </button>
+        )}
+      </header>
 
-        <p className="clock" aria-live="polite">
-          {recording
-            ? `${formatClock(rec.elapsedMs)} / ${formatClock(MAX_RECORDING_MS)}`
-            : busy
-              ? 'Transcribing…'
-              : rec.state === 'starting'
-                ? 'Starting mic…'
-                : 'Ready'}
-        </p>
+      {auth.state === 'loading' && <p className="muted center">Checking sign-in…</p>}
 
-        <label className="toggle">
-          <input type="checkbox" checked={boost} disabled={recording} onChange={(e) => setBoostPref(e.target.checked)} />
-          Voice boost for quiet speech and whispers
-        </label>
-      </section>
-
-      {(rec.error || notice) && (
-        <p role="alert" className="error">
-          {rec.error || notice}
-        </p>
-      )}
-
-      {items.length > 0 && (
-        <section aria-label="Transcripts">
-          <h2>This session</h2>
-          <ul className="list">
-            {items.map((item) => (
-              <Transcript key={item.id} item={item} />
-            ))}
-          </ul>
+      {auth.state === 'signed-out' && (
+        <section className="signin">
+          <p>Sign in with the GitHub account that owns this app.</p>
+          <button type="button" className="github" onClick={auth.signIn}>
+            <GitHubIcon /> Sign in with GitHub
+          </button>
         </section>
       )}
 
-      <details className="card">
-        <summary>Test a saved recording</summary>
-        <label className="file">
-          <span>Audio file (webm, ogg, opus, m4a, mp3, wav, flac; up to 4 MB)</span>
-          <input
-            type="file"
-            accept="audio/*,.opus,.m4a"
-            disabled={busy || recording}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              // Windows often reports .m4a/.opus with an empty or odd type.
-              if (file) send(file, mimeForFileName(file.name) || file.type);
-            }}
-          />
-        </label>
-      </details>
+      {auth.error && (
+        <p role="alert" className="error">
+          Sign-in failed: {auth.error}
+        </p>
+      )}
+
+      {auth.state === 'disabled' && (
+        <p className="notice">Local mode: sign-in isn’t configured, so this only works on your own network.</p>
+      )}
+
+      {(auth.state === 'signed-in' || auth.state === 'disabled') && <Recorder />}
     </main>
   );
 }
