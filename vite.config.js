@@ -52,8 +52,13 @@ function phoneServer() {
   if (!existsSync(key) || !existsSync(cert)) {
     throw new Error('No dev certificate. Run "npm run cert" first.');
   }
-  return { host: true, https: { key: readFileSync(key), cert: readFileSync(cert) } };
+  return { ...FIXED_PORT, host: true, https: { key: readFileSync(key), cert: readFileSync(cert) } };
 }
+
+// Always 5173, and fail if it's taken instead of moving to 5174. Sign-in
+// returns to the exact address it started from, and only addresses on the
+// Supabase Redirect URLs list work, so a silently changed port breaks it.
+const FIXED_PORT = { port: 5173, strictPort: true };
 
 export default defineConfig(({ mode }) => {
   // '' loads every variable from .env, not only VITE_*. They are passed to the
@@ -61,6 +66,6 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
     plugins: [react(), apiDevServer(env)],
-    ...(mode === 'phone' && { server: phoneServer() }),
+    server: mode === 'phone' ? phoneServer() : FIXED_PORT,
   };
 });

@@ -10,19 +10,31 @@ export function useAuth() {
   useEffect(() => {
     if (!supabase) return undefined;
 
-    // A failed GitHub sign-in comes back with ?error_description=... in the URL.
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('error_description');
-    if (oauthError) {
-      setError(oauthError);
-      window.history.replaceState(null, '', window.location.pathname);
-    }
+    const returning = oauthError || params.has('code');
 
     const apply = (session) => {
       setUser(session?.user ?? null);
       setState(session ? 'signed-in' : 'signed-out');
     };
-    supabase.auth.getSession().then(({ data }) => apply(data.session));
+
+    // initialize() finishes the GitHub redirect (swaps ?code= for a session)
+    // and reports why if that failed, which getSession() does not.
+    supabase.auth.initialize().then(async ({ error: initError }) => {
+      if (oauthError) setError(oauthError);
+      else if (initError) {
+        setError(
+          /code verifier/i.test(initError.message)
+            ? 'Sign-in came back to a different address than it started from. Open the app at the address on the Supabase Redirect URLs list and try again.'
+            : initError.message
+        );
+      }
+      // Drop the one-time ?code= so a reload doesn't retry it.
+      if (returning) window.history.replaceState(null, '', window.location.pathname);
+      const { data } = await supabase.auth.getSession();
+      apply(data.session);
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => apply(session));
     return () => data.subscription.unsubscribe();
   }, []);
