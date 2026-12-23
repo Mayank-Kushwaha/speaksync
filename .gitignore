@@ -10,6 +10,9 @@ dist/
 # Vercel local state
 .vercel/
 
+# local HTTPS certificate for phone testing (contains a private key)
+.cert/
+
 # voice recordings used for accuracy tests stay on this machine
 samples/
 

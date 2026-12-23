@@ -8,7 +8,31 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 
 - Task 1 (accuracy test): done. `whisper-large-v3` + `language=en` + the Roman Hinglish prompt won with 10.6% WER and 100% Roman output.
 - Task 2 (transcribe API): done. `npm run dev`, open the page, upload a recording, get clean Roman text back.
-- Next: task 3, recording in the browser.
+- Task 3 (recorder): done. Tap the mic, speak, tap again; the text appears below.
+- Next: task 4, GitHub sign-in.
+
+## Recording on your phone
+
+Browsers only allow the microphone on HTTPS or `localhost`. The phone reaches the PC by its Wi-Fi address, so it needs HTTPS:
+
+```bash
+npm run cert        # once: self-signed certificate for localhost + this PC's Wi-Fi IP (valid 30 days)
+npm run dev:phone   # serves https://<pc-ip>:5173 on the local network
+```
+
+1. Phone and PC on the same Wi-Fi. Some office networks block devices from reaching each other; a phone hotspot works as a fallback.
+2. On the phone, open the `Network:` address that `dev:phone` prints, for example `https://10.211.64.78:5173`.
+3. The browser warns that the certificate isn't trusted, because it's self-signed. Choose Advanced → Proceed (Chrome) or Show Details → visit this website (Safari).
+4. Tap the mic and allow microphone access.
+
+If the PC's Wi-Fi address changes, run `npm run cert` again. Until sign-in exists (task 4), anyone on the same network can use the dev API, so use it on a network you trust.
+
+### How recording works
+
+- Records Opus at 32 kbps (WebM on Chrome/Android, Ogg on Firefox, MP4/AAC on Safari). A 9-second clip is about 35 KB instead of the 350 KB MP3s from task 1, so uploads are much faster.
+- Browser noise suppression and auto gain are switched off: noise suppression tends to erase whispers. **Voice boost** (on by default) adds +6 dB and gentle compression instead.
+- A level meter shows the mic is hearing you. Clips with no speech aren't sent, which saves quota and avoids Whisper inventing text over silence.
+- Keeps the screen awake while recording and stops at 5 minutes.
 
 ## Transcribe API
 

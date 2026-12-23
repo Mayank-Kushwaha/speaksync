@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:phone": "vite --mode phone",
+    "cert": "node scripts/dev-cert.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",

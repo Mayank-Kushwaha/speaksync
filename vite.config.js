@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -46,11 +47,22 @@ function apiDevServer(env) {
   };
 }
 
+// `npm run dev:phone`: serve on the LAN over HTTPS so a phone can use the mic.
+function phoneServer() {
+  const key = '.cert/key.pem';
+  const cert = '.cert/cert.pem';
+  if (!existsSync(key) || !existsSync(cert)) {
+    throw new Error('No dev certificate. Run "npm run cert" first.');
+  }
+  return { host: true, https: { key: readFileSync(key), cert: readFileSync(cert) } };
+}
+
 export default defineConfig(({ mode }) => {
   // '' loads every variable from .env, not only VITE_*. They are passed to the
   // dev API only; nothing here reaches the client bundle.
   const env = loadEnv(mode, process.cwd(), '');
   return {
     plugins: [react(), apiDevServer(env)],
+    ...(mode === 'phone' && { server: phoneServer() }),
   };
 });
