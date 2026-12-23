@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { toWebHeaders } from './lib/node-request.js';
 
 // Mirrors the Vercel function in `npm run dev`, so no extra CLI is needed.
 // The handler is loaded through Vite, so edits to lib/ apply without a restart.
@@ -19,10 +20,7 @@ function apiDevServer(env) {
             if (size > MAX_BODY) break;
             chunks.push(chunk);
           }
-          const headers = new Headers();
-          for (const [k, v] of Object.entries(req.headers)) {
-            if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
-          }
+          const headers = toWebHeaders(req.headers);
           const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
           const request = new Request(`http://localhost${req.originalUrl}`, {
             method: req.method,
