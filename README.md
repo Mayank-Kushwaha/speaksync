@@ -10,7 +10,18 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 - Task 2 (transcribe API): done. `npm run dev`, open the page, upload a recording, get clean Roman text back.
 - Task 3 (recorder): done. Tap the mic, speak, tap again; the text appears below.
 - Task 4 (sign-in): done. GitHub sign-in through Supabase; the API only serves GitHub accounts on `ALLOWED_GITHUB_IDS`.
-- Next: task 5, realtime sync to the PC.
+- Task 5 (sync): done. Every transcript is saved to Supabase and appears live on every signed-in device.
+- Next: task 6, 7-day cleanup, offline queue and polish.
+
+## Sync setup (one time)
+
+In the Supabase dashboard open **SQL Editor → New query**, paste [`supabase/migrations/001_transcripts.sql`](supabase/migrations/001_transcripts.sql) and click **Run**. It creates:
+
+- a `transcripts` table (text, duration, device, time),
+- Row Level Security so a signed-in user only reads, adds and deletes their own rows, and signed-out visitors get nothing,
+- Realtime streaming of inserts and deletes.
+
+Each device saves its transcript straight to the table with its own sign-in token, and the other devices receive it over Supabase Realtime. The newest one sits at the top with a large Copy button; transcripts from another device are marked "New from …" until copied. When a phone wakes up or the connection drops and returns, the list reloads so nothing is missed.
 
 ## Sign-in setup (one time)
 

@@ -22,46 +22,22 @@ function StopIcon() {
   );
 }
 
-function Transcript({ item }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(item.text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard blocked; the text stays selectable */
-    }
-  }
-  return (
-    <li className="item">
-      <p className="item-text">{item.text || <span className="muted">(no words recognised)</span>}</p>
-      <div className="row">
-        <button type="button" className="small" onClick={copy} disabled={!item.text}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-        <span className="muted">
-          {item.durationSec?.toFixed(1)} s · {(item.bytes / 1024).toFixed(0)} KB · {item.roundTripMs} ms
-        </span>
-      </div>
-    </li>
-  );
-}
-
-export default function Recorder() {
+/** Records, transcribes, then hands the result to onResult (which saves or lists it). */
+export default function Recorder({ onResult }) {
   const [boost, setBoost] = useState(() => localStorage.getItem(BOOST_KEY) !== 'off');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [items, setItems] = useState([]);
 
   async function send(blob, contentType) {
     setBusy(true);
     setNotice('');
-    const started = performance.now();
     try {
       const data = await transcribeBlob(blob, contentType);
-      const item = { ...data, bytes: blob.size, roundTripMs: Math.round(performance.now() - started), id: crypto.randomUUID() };
-      setItems((list) => [item, ...list].slice(0, 20));
+      if (!data.text) {
+        setNotice('No words were recognised in that clip.');
+        return;
+      }
+      await onResult(data);
     } catch (err) {
       setNotice(err.message);
     } finally {
@@ -127,17 +103,6 @@ export default function Recorder() {
         <p role="alert" className="error">
           {rec.error || notice}
         </p>
-      )}
-
-      {items.length > 0 && (
-        <section aria-label="Transcripts">
-          <h2>This session</h2>
-          <ul className="list">
-            {items.map((item) => (
-              <Transcript key={item.id} item={item} />
-            ))}
-          </ul>
-        </section>
       )}
 
       <details className="card">

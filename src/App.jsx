@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { useAuth } from './useAuth.js';
+import { useTranscripts } from './useTranscripts.js';
 import Recorder from './Recorder.jsx';
+import TranscriptList from './TranscriptList.jsx';
 
 function GitHubIcon() {
   return (
@@ -11,6 +14,19 @@ function GitHubIcon() {
 
 export default function App() {
   const auth = useAuth();
+  const synced = auth.state === 'signed-in';
+  const sync = useTranscripts(synced);
+  // Local mode (no sign-in configured): keep this session's results in memory only.
+  const [localItems, setLocalItems] = useState([]);
+
+  async function onResult(data) {
+    if (synced) {
+      await sync.save(data);
+      return;
+    }
+    const item = { id: crypto.randomUUID(), text: data.text, duration_sec: data.durationSec, created_at: new Date().toISOString() };
+    setLocalItems((list) => [item, ...list].slice(0, 20));
+  }
 
   return (
     <main className="shell">
@@ -51,7 +67,19 @@ export default function App() {
         <p className="notice">Local mode: sign-in isn’t configured, so this only works on your own network.</p>
       )}
 
-      {(auth.state === 'signed-in' || auth.state === 'disabled') && <Recorder />}
+      {(synced || auth.state === 'disabled') && <Recorder onResult={onResult} />}
+
+      {synced && sync.error && (
+        <p role="alert" className="error">
+          {sync.error}
+        </p>
+      )}
+
+      {synced && (
+        <TranscriptList items={sync.items} status={sync.status} onCopied={sync.markSeen} onDelete={sync.remove} />
+      )}
+
+      {auth.state === 'disabled' && localItems.length > 0 && <TranscriptList items={localItems} title="This session" />}
     </main>
   );
 }
