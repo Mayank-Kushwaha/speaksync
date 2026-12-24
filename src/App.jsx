@@ -34,6 +34,10 @@ export default function App() {
           <button type="button" className="github" onClick={auth.signIn}>
             <GitHubIcon /> Sign in with GitHub
           </button>
+          <p className="muted">
+            Returns to <code>{window.location.origin}/</code>. This exact address must be on the Supabase Redirect URLs
+            list, or Supabase sends you to its Site URL instead.
+          </p>
         </section>
       )}
 
