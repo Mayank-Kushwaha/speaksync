@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { mimeForFileName } from '../lib/audio-types.js';
 import { formatClock, levelPercent, MAX_RECORDING_MS, shouldSend } from '../lib/recorder-utils.js';
-import { transcribeBlob } from './api.js';
 import { useRecorder } from './useRecorder.js';
 
 const BOOST_KEY = 'speaksync:boost';
@@ -22,8 +21,11 @@ function StopIcon() {
   );
 }
 
-/** Records, transcribes, then hands the result to onResult (which saves or lists it). */
-export default function Recorder({ onResult }) {
+/**
+ * Records a clip and hands it to onAudio(blob, contentType), which sends it and
+ * resolves with a message to show (or nothing). footer is shown under the meter.
+ */
+export default function Recorder({ onAudio, footer }) {
   const [boost, setBoost] = useState(() => localStorage.getItem(BOOST_KEY) !== 'off');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -32,12 +34,7 @@ export default function Recorder({ onResult }) {
     setBusy(true);
     setNotice('');
     try {
-      const data = await transcribeBlob(blob, contentType);
-      if (!data.text) {
-        setNotice('No words were recognised in that clip.');
-        return;
-      }
-      await onResult(data);
+      setNotice((await onAudio(blob, contentType)) || '');
     } catch (err) {
       setNotice(err.message);
     } finally {
@@ -97,6 +94,7 @@ export default function Recorder({ onResult }) {
           <input type="checkbox" checked={boost} disabled={recording} onChange={(e) => setBoostPref(e.target.checked)} />
           Voice boost for quiet speech and whispers
         </label>
+        {footer}
       </section>
 
       {(rec.error || notice) && (

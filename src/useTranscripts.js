@@ -3,6 +3,14 @@ import { COLUMNS, dbErrorMessage, deviceLabel, LIST_LIMIT, mergeTranscripts } fr
 import { supabase } from './supabase.js';
 
 const DEVICE = deviceLabel(navigator.userAgent);
+const HISTORY_MS = 7 * 24 * 60 * 60 * 1000;
+
+// supabase-js reports a network failure as an error with no Postgres code.
+function dbError(err) {
+  const e = new Error(dbErrorMessage(err));
+  e.status = err?.code ? 400 : undefined;
+  return e;
+}
 
 /**
  * Transcripts shared across devices. Loads the newest rows, then listens for
@@ -19,6 +27,8 @@ export function useTranscripts(enabled) {
     const { data, error: err } = await supabase
       .from('transcripts')
       .select(COLUMNS)
+      // Same 7-day window the nightly cleanup enforces.
+      .gte('created_at', new Date(Date.now() - HISTORY_MS).toISOString())
       .order('created_at', { ascending: false })
       .limit(LIST_LIMIT);
     if (err) {
@@ -75,7 +85,7 @@ export function useTranscripts(enabled) {
       .insert({ text, duration_sec: durationSec ?? null, device: DEVICE })
       .select(COLUMNS)
       .single();
-    if (err) throw new Error(dbErrorMessage(err));
+    if (err) throw dbError(err);
     mine.current.add(data.id);
     setItems((list) => mergeTranscripts([data], list));
     return data;
@@ -83,7 +93,7 @@ export function useTranscripts(enabled) {
 
   const remove = useCallback(async (id) => {
     const { error: err } = await supabase.from('transcripts').delete().eq('id', id);
-    if (err) throw new Error(dbErrorMessage(err));
+    if (err) throw dbError(err);
     setItems((list) => list.filter((i) => i.id !== id));
   }, []);
 

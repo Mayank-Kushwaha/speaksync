@@ -11,7 +11,17 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 - Task 3 (recorder): done. Tap the mic, speak, tap again; the text appears below.
 - Task 4 (sign-in): done. GitHub sign-in through Supabase; the API only serves GitHub accounts on `ALLOWED_GITHUB_IDS`.
 - Task 5 (sync): done. Every transcript is saved to Supabase and appears live on every signed-in device.
-- Next: task 6, 7-day cleanup, offline queue and polish.
+- Task 6 (daily use): done. 7-day cleanup, offline queue, edit before copy, auto-copy, tab alert, Groq quota.
+- Next: task 7, quiet-voice and accuracy tuning.
+
+## Daily-use features
+
+- **7-day history:** run [`supabase/migrations/002_retention.sql`](supabase/migrations/002_retention.sql) once in the SQL Editor. It schedules a `pg_cron` job that deletes transcripts older than 7 days every night at 03:00 UTC. The app also only loads the last 7 days.
+- **Offline queue:** if a clip can't be sent (no signal, Groq rate limit, server down), it's stored in the browser's IndexedDB and sent automatically when the connection is back, when the page is opened again, or on a backoff timer (15 s doubling to 10 min, or Groq's Retry-After). If the text was produced but saving failed, only the text is queued, so the clip isn't billed twice. Up to 20 entries, dropped after 7 days.
+- **Edit before copy:** Edit changes the text on this device only, then Copy copies the edited version.
+- **Auto-copy (PC):** with the toggle on, new text from another device goes straight to the clipboard. Browsers only allow this while the tab is focused, so in a background tab it copies the moment you switch back.
+- **Tab alert:** the tab title shows `(1) New` until you copy the new text.
+- **Quota:** the requests Groq says are left today appear under the mic.
 
 ## Sync setup (one time)
 

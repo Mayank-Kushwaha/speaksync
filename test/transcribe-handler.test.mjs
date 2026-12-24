@@ -63,6 +63,16 @@ test('sends the task 1 settings to Groq and returns cleaned text', async () => {
   assert.equal(body.durationSec, 4.2);
 });
 
+test("passes Groq's remaining daily requests through as a number", async () => {
+  const fetchImpl = async () =>
+    new Response(JSON.stringify({ text: 'ok', segments: [] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-ratelimit-remaining-requests': '87' },
+    });
+  const body = await (await handleTranscribe(post(), { env, fetchImpl })).json();
+  assert.equal(body.remainingRequests, 87);
+});
+
 test('maps .m4a uploads from iPhone to the right file name', async () => {
   let name;
   const fetchImpl = async (_, init) => ((name = init.body.get('file').name), groqOk({ text: 'ok', segments: [] })());

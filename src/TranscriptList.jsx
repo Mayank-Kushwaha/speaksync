@@ -4,10 +4,14 @@ import { formatWhen } from '../lib/transcripts.js';
 function TranscriptItem({ item, latest, onCopied, onDelete }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Edits stay on this device and only change what gets copied.
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(item.text);
+  const edited = draft !== item.text;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(item.text);
+      await navigator.clipboard.writeText(draft);
       setCopied(true);
       onCopied?.(item.id);
       setTimeout(() => setCopied(false), 1500);
@@ -28,11 +32,30 @@ function TranscriptItem({ item, latest, onCopied, onDelete }) {
   return (
     <li className={`item ${latest ? 'latest' : ''} ${item.fresh ? 'fresh' : ''}`}>
       {item.fresh && <span className="badge">New from {item.device || 'another device'}</span>}
-      <p className="item-text">{item.text}</p>
+      {editing ? (
+        <textarea
+          className="edit"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          rows={Math.min(10, Math.max(3, Math.ceil(draft.length / 60)))}
+          aria-label="Edit before copying"
+          autoFocus
+        />
+      ) : (
+        <p className="item-text">{draft}</p>
+      )}
       <div className="row">
         <button type="button" className={latest ? '' : 'small'} onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? 'Copied' : edited ? 'Copy edited' : 'Copy'}
         </button>
+        <button type="button" className="small ghost" onClick={() => setEditing((v) => !v)} aria-pressed={editing}>
+          {editing ? 'Done' : 'Edit'}
+        </button>
+        {edited && !editing && (
+          <button type="button" className="small ghost" onClick={() => setDraft(item.text)}>
+            Undo edits
+          </button>
+        )}
         {onDelete && (
           <button type="button" className="small ghost" onClick={del} disabled={busy} aria-label="Delete transcript">
             Delete
