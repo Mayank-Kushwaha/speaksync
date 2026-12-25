@@ -9,6 +9,7 @@ import Recorder from './Recorder.jsx';
 import TranscriptList from './TranscriptList.jsx';
 import { LINKS } from './links.js';
 import { ThemeToggle } from './theme.jsx';
+import './app.css';
 
 const AUTO_COPY_KEY = 'speaksync:autocopy';
 const TITLE = 'SpeakSync';
@@ -125,92 +126,115 @@ export default function App() {
     localStorage.setItem(AUTO_COPY_KEY, on ? 'on' : 'off');
   }
 
-  const footer = (
-    <>
-      {outbox.count > 0 && (
-        <p className="status-line warn" role="status">
-          {outbox.count} waiting to send. They go out automatically when the connection is back.
-        </p>
-      )}
-      {remaining != null && <p className="status-line">Groq: {remaining} requests left today</p>}
-    </>
+  const status =
+    outbox.count > 0 || remaining != null ? (
+      <div className="rec-status">
+        {outbox.count > 0 && (
+          <span className="pill warn" role="status">
+            {outbox.count} waiting to send
+          </span>
+        )}
+        {remaining != null && <span className="pill">{remaining} Groq requests left today</span>}
+      </div>
+    ) : null;
+
+  const autoCopyToggle = (
+    <label className="switch" title="New text from another device goes straight to the clipboard">
+      <input type="checkbox" checked={autoCopy} onChange={(e) => setAutoCopyPref(e.target.checked)} />
+      <span className="switch-track" aria-hidden="true" />
+      <span>Auto-copy new text</span>
+    </label>
   );
 
+  const ready = synced || auth.state === 'disabled';
+
   return (
-    <main className="shell">
-      <header className="top">
-        <a className="brand" href="/">
-          <img src="/icon.svg" alt="" width="28" height="28" />
-          SpeakSync
-        </a>
-        <div className="top-actions">
-          <ThemeToggle />
-          {synced && (
-            <button
-              type="button"
-              className="small ghost"
-              onClick={auth.signOut}
-              title={auth.login ? `Signed in as ${auth.login}` : undefined}
-            >
-              <SignOut size={16} /> Sign out
-            </button>
-          )}
+    <div className="app">
+      <header className="app-bar">
+        <div className="app-wrap app-bar-inner">
+          <a className="brand" href="/">
+            <img src="/icon.svg" alt="" width="28" height="28" />
+            SpeakSync
+          </a>
+          <div className="top-actions">
+            {synced && auth.login && <span className="who">{auth.login}</span>}
+            <ThemeToggle />
+            {synced && (
+              <button type="button" className="small ghost" onClick={auth.signOut} aria-label="Sign out">
+                <SignOut size={16} />
+                <span className="hide-sm">Sign out</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
-      <p className="lede">Tap, speak in English, Hindi or Hinglish, tap again.</p>
 
-      {auth.state === 'loading' && <p className="muted center">Checking sign-in…</p>}
+      <main className="app-wrap app-main">
+        {auth.state === 'loading' && (
+          <div className="rec-panel skeleton-panel" aria-label="Loading">
+            <span className="sk sk-circle" />
+            <div className="rec-main">
+              <span className="sk sk-md" />
+              <span className="sk" />
+            </div>
+          </div>
+        )}
 
-      {auth.state === 'signed-out' && (
-        <section className="signin">
-          <p>Sign in with the GitHub account that owns this app.</p>
-          <button type="button" className="github" onClick={auth.signIn}>
-            <GitHubIcon /> Sign in with GitHub
-          </button>
-          <p className="muted">
-            Returns to <code>{window.location.origin}/app</code>. This exact address must be on the Supabase Redirect URLs
-            list, or Supabase sends you to its Site URL instead.
-          </p>
-        </section>
-      )}
-
-      {auth.error && (
-        <p role="alert" className="error">
-          Sign-in failed: {auth.error}
-        </p>
-      )}
-
-      {auth.state === 'disabled' && (
-        <p className="notice">Local mode: sign-in isn’t configured, so this only works on your own network.</p>
-      )}
-
-      {(synced || auth.state === 'disabled') && <Recorder onAudio={onAudio} footer={footer} />}
-
-      {synced && sync.error && (
-        <p role="alert" className="error">
-          {sync.error}
-        </p>
-      )}
-
-      {synced && (
-        <>
-          <TranscriptList items={sync.items} status={sync.status} onCopied={markSeen} onDelete={sync.remove} />
-          <label className="toggle">
-            <input type="checkbox" checked={autoCopy} onChange={(e) => setAutoCopyPref(e.target.checked)} />
-            Auto-copy new text from other devices (useful on the PC)
-          </label>
-          {copyNote && (
-            <p className="status-line" role="status">
-              {copyNote}
+        {auth.state === 'signed-out' && (
+          <section className="signin">
+            <img src="/icon.svg" alt="" width="56" height="56" className="signin-icon" />
+            <h1>Sign in to SpeakSync</h1>
+            <p className="muted">Use the GitHub account that owns this app. Your transcripts sync to every device you sign in on.</p>
+            <button type="button" className="github" onClick={auth.signIn}>
+              <GitHubIcon /> Sign in with GitHub
+            </button>
+            <p className="signin-note">
+              Returns to <code>{window.location.origin}/app</code>, which must be on the Supabase Redirect URLs list.
             </p>
-          )}
-          <p className="muted">Transcripts are kept for 7 days, then deleted.</p>
-        </>
-      )}
+          </section>
+        )}
 
-      {auth.state === 'disabled' && localItems.length > 0 && <TranscriptList items={localItems} title="This session" />}
+        {auth.error && (
+          <p role="alert" className="error">
+            Sign-in failed: {auth.error}
+          </p>
+        )}
 
-      <footer className="app-foot">
+        {auth.state === 'disabled' && (
+          <p className="notice">Local mode: sign-in isn’t configured, so this only works on your own network.</p>
+        )}
+
+        {ready && <Recorder onAudio={onAudio} status={status} />}
+
+        {synced && sync.error && (
+          <p role="alert" className="error">
+            {sync.error}
+          </p>
+        )}
+
+        {synced && (
+          <>
+            <TranscriptList
+              items={sync.items}
+              status={sync.status}
+              loaded={sync.loaded}
+              onCopied={markSeen}
+              onDelete={sync.remove}
+              aside={autoCopyToggle}
+            />
+            {copyNote && (
+              <p className="status-line" role="status">
+                {copyNote}
+              </p>
+            )}
+            <p className="retention">Transcripts are kept for 7 days, then deleted automatically.</p>
+          </>
+        )}
+
+        {auth.state === 'disabled' && localItems.length > 0 && <TranscriptList items={localItems} title="This session" />}
+      </main>
+
+      <footer className="app-wrap app-foot">
         <a href="/">About SpeakSync</a>
         <a href={LINKS.repo} target="_blank" rel="noopener noreferrer">
           <GithubLogo size={14} /> Source
@@ -219,6 +243,6 @@ export default function App() {
           <Coffee size={14} /> Buy me a coffee
         </a>
       </footer>
-    </main>
+    </div>
   );
 }

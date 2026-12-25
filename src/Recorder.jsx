@@ -1,31 +1,18 @@
 import { useState } from 'react';
+import { Microphone, Stop, UploadSimple } from '@phosphor-icons/react';
 import { mimeForFileName } from '../lib/audio-types.js';
 import { formatClock, levelPercent, MAX_RECORDING_MS, shouldSend } from '../lib/recorder-utils.js';
 import { useRecorder } from './useRecorder.js';
 
 const BOOST_KEY = 'speaksync:boost';
-
-function MicIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true">
-      <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" />
-    </svg>
-  );
-}
-
-function StopIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor" aria-hidden="true">
-      <rect x="6" y="6" width="12" height="12" rx="2" />
-    </svg>
-  );
-}
+const BARS = 24;
 
 /**
  * Records a clip and hands it to onAudio(blob, contentType), which sends it and
- * resolves with a message to show (or nothing). footer is shown under the meter.
+ * resolves with a message to show (or nothing). status is extra info shown
+ * under the controls (queue, quota).
  */
-export default function Recorder({ onAudio, footer }) {
+export default function Recorder({ onAudio, status }) {
   const [boost, setBoost] = useState(() => localStorage.getItem(BOOST_KEY) !== 'off');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -55,6 +42,7 @@ export default function Recorder({ onAudio, footer }) {
   });
 
   const recording = rec.state === 'recording';
+  const level = recording ? levelPercent(rec.level) : 0;
   const toggle = () => (recording ? rec.stop() : rec.start());
 
   function setBoostPref(on) {
@@ -62,51 +50,53 @@ export default function Recorder({ onAudio, footer }) {
     localStorage.setItem(BOOST_KEY, on ? 'on' : 'off');
   }
 
+  const state = recording ? 'Recording' : busy ? 'Transcribing' : rec.state === 'starting' ? 'Starting mic' : 'Ready';
+  const hint = recording
+    ? 'Tap again to stop and send.'
+    : busy
+      ? 'Turning your voice into text.'
+      : 'Tap the mic and speak in English, Hindi or Hinglish.';
+
   return (
-    <>
-      <section className="recorder" aria-label="Recorder">
-        <button
-          type="button"
-          className={`mic ${recording ? 'live' : ''}`}
-          onClick={toggle}
-          disabled={rec.state === 'starting' || busy}
-          aria-pressed={recording}
-          aria-label={recording ? 'Stop recording' : 'Start recording'}
-        >
-          {recording ? <StopIcon /> : <MicIcon />}
-        </button>
+    <section className={`rec-panel ${recording ? 'is-live' : ''} ${busy ? 'is-busy' : ''}`} aria-label="Recorder">
+      <button
+        type="button"
+        className="rec-mic"
+        onClick={toggle}
+        disabled={rec.state === 'starting' || busy}
+        aria-pressed={recording}
+        aria-label={recording ? 'Stop recording' : 'Start recording'}
+      >
+        {recording ? <Stop size={34} weight="fill" /> : <Microphone size={36} weight="fill" />}
+      </button>
 
-        <div className="meter" aria-hidden="true">
-          <div className="meter-fill" style={{ width: `${recording ? levelPercent(rec.level) : 0}%` }} />
+      <div className="rec-main">
+        <div className="rec-state">
+          <span className="rec-title" aria-live="polite">
+            {state}
+          </span>
+          <span className="rec-clock">
+            {formatClock(recording ? rec.elapsedMs : 0)} / {formatClock(MAX_RECORDING_MS)}
+          </span>
         </div>
+        {/* Bars light up from the left as the input gets louder. */}
+        <div className="rec-meter" aria-hidden="true">
+          {Array.from({ length: BARS }, (_, i) => (
+            <span key={i} className={(i + 1) / BARS <= level / 100 ? 'on' : ''} />
+          ))}
+        </div>
+        <p className="rec-hint">{hint}</p>
+        {status}
+      </div>
 
-        <p className="clock" aria-live="polite">
-          {recording
-            ? `${formatClock(rec.elapsedMs)} / ${formatClock(MAX_RECORDING_MS)}`
-            : busy
-              ? 'Transcribing…'
-              : rec.state === 'starting'
-                ? 'Starting mic…'
-                : 'Ready'}
-        </p>
-
-        <label className="toggle">
+      <div className="rec-controls">
+        <label className="switch">
           <input type="checkbox" checked={boost} disabled={recording} onChange={(e) => setBoostPref(e.target.checked)} />
-          Voice boost for quiet speech and whispers
+          <span className="switch-track" aria-hidden="true" />
+          <span>Voice boost</span>
         </label>
-        {footer}
-      </section>
-
-      {(rec.error || notice) && (
-        <p role="alert" className="error">
-          {rec.error || notice}
-        </p>
-      )}
-
-      <details className="card">
-        <summary>Test a saved recording</summary>
-        <label className="file">
-          <span>Audio file (webm, ogg, opus, m4a, mp3, wav, flac; up to 4 MB)</span>
+        <label className={`btn ghost small upload ${busy || recording ? 'is-disabled' : ''}`}>
+          <UploadSimple size={16} /> Upload audio
           <input
             type="file"
             accept="audio/*,.opus,.m4a"
@@ -119,7 +109,13 @@ export default function Recorder({ onAudio, footer }) {
             }}
           />
         </label>
-      </details>
-    </>
+      </div>
+
+      {(rec.error || notice) && (
+        <p role="alert" className="rec-alert">
+          {rec.error || notice}
+        </p>
+      )}
+    </section>
   );
 }

@@ -21,6 +21,7 @@ export function useTranscripts(enabled) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('off'); // off | connecting | live | error
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false); // first load finished (shows skeletons until then)
   const mine = useRef(new Set()); // ids saved from this device, so they aren't flagged as new
 
   const load = useCallback(async () => {
@@ -31,6 +32,7 @@ export function useTranscripts(enabled) {
       .gte('created_at', new Date(Date.now() - HISTORY_MS).toISOString())
       .order('created_at', { ascending: false })
       .limit(LIST_LIMIT);
+    setLoaded(true);
     if (err) {
       setError(dbErrorMessage(err));
       return;
@@ -101,5 +103,5 @@ export function useTranscripts(enabled) {
     setItems((list) => list.map((i) => (i.id === id && i.fresh ? { ...i, fresh: false } : i)));
   }, []);
 
-  return { items, status, error, save, remove, markSeen };
+  return { items, status, error, loaded, save, remove, markSeen };
 }
