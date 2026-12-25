@@ -4,8 +4,11 @@ import { transcribeBlob } from './api.js';
 import { useAuth } from './useAuth.js';
 import { useOutbox } from './useOutbox.js';
 import { useTranscripts } from './useTranscripts.js';
+import { Coffee, GithubLogo, SignOut } from '@phosphor-icons/react';
 import Recorder from './Recorder.jsx';
 import TranscriptList from './TranscriptList.jsx';
+import { LINKS } from './links.js';
+import { ThemeToggle } from './theme.jsx';
 
 const AUTO_COPY_KEY = 'speaksync:autocopy';
 const TITLE = 'SpeakSync';
@@ -136,16 +139,25 @@ export default function App() {
   return (
     <main className="shell">
       <header className="top">
-        <div>
-          <h1>SpeakSync</h1>
-          <p className="muted">Tap, speak in English, Hindi or Hinglish, tap again.</p>
+        <a className="brand" href="/">
+          <img src="/icon.svg" alt="" width="28" height="28" />
+          SpeakSync
+        </a>
+        <div className="top-actions">
+          <ThemeToggle />
+          {synced && (
+            <button
+              type="button"
+              className="small ghost"
+              onClick={auth.signOut}
+              title={auth.login ? `Signed in as ${auth.login}` : undefined}
+            >
+              <SignOut size={16} /> Sign out
+            </button>
+          )}
         </div>
-        {synced && (
-          <button type="button" className="small ghost" onClick={auth.signOut}>
-            Sign out{auth.login ? ` ${auth.login}` : ''}
-          </button>
-        )}
       </header>
+      <p className="lede">Tap, speak in English, Hindi or Hinglish, tap again.</p>
 
       {auth.state === 'loading' && <p className="muted center">Checking sign-in…</p>}
 
@@ -156,7 +168,7 @@ export default function App() {
             <GitHubIcon /> Sign in with GitHub
           </button>
           <p className="muted">
-            Returns to <code>{window.location.origin}/</code>. This exact address must be on the Supabase Redirect URLs
+            Returns to <code>{window.location.origin}/app</code>. This exact address must be on the Supabase Redirect URLs
             list, or Supabase sends you to its Site URL instead.
           </p>
         </section>
@@ -197,6 +209,16 @@ export default function App() {
       )}
 
       {auth.state === 'disabled' && localItems.length > 0 && <TranscriptList items={localItems} title="This session" />}
+
+      <footer className="app-foot">
+        <a href="/">About SpeakSync</a>
+        <a href={LINKS.repo} target="_blank" rel="noopener noreferrer">
+          <GithubLogo size={14} /> Source
+        </a>
+        <a href={LINKS.coffee} target="_blank" rel="noopener noreferrer">
+          <Coffee size={14} /> Buy me a coffee
+        </a>
+      </footer>
     </main>
   );
 }

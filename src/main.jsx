@@ -1,11 +1,17 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.jsx';
 import './index.css';
+
+// Two pages: the landing page at "/" and the app at "/app". The app (with the
+// Supabase client) is a separate chunk, so the landing page stays light.
+const isApp = window.location.pathname.replace(/\/+$/, '') === '/app';
+const Page = isApp ? lazy(() => import('./App.jsx')) : lazy(() => import('./Landing.jsx'));
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}>
+      <Page />
+    </Suspense>
   </StrictMode>
 );
 

@@ -31,7 +31,7 @@ export function useAuth() {
         );
       }
       // Drop the one-time ?code= so a reload doesn't retry it.
-      if (returning) window.history.replaceState(null, '', window.location.pathname);
+      if (returning) window.history.replaceState(null, '', '/app');
       const { data } = await supabase.auth.getSession();
       apply(data.session);
     });
@@ -45,7 +45,7 @@ export function useAuth() {
       provider: 'github',
       // Come back to this exact address (localhost or the phone's LAN URL).
       // It must be on the Redirect URLs list in Supabase.
-      options: { redirectTo: `${window.location.origin}/` },
+      options: { redirectTo: `${window.location.origin}/app` },
     });
     if (err) setError(err.message);
   }

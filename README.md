@@ -13,7 +13,8 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 - Task 5 (sync): done. Every transcript is saved to Supabase and appears live on every signed-in device.
 - Task 6 (daily use): done. 7-day cleanup, offline queue, edit before copy, auto-copy, tab alert, Groq quota.
 - Task 7 (accuracy): done. Prompt v2 cut WER from 10.6% to 8.3%; `npm run eval:check` guards against regressions.
-- Task 8 (ship): PWA and Vercel config done; deploy with the steps below.
+- Task 8 (ship): live at https://stt.mayank-kushwaha.in.
+- Landing page at `/`, the app at `/app`. Light and dark themes (follows the system until you pick one).
 
 ## Install on the phone (PWA)
 
