@@ -60,12 +60,25 @@ function phoneServer() {
 // Supabase Redirect URLs list work, so a silently changed port breaks it.
 const FIXED_PORT = { port: 5173, strictPort: true };
 
+// `npm run preview` sends the same security headers as Vercel (vercel.json),
+// so a Content-Security-Policy problem shows up locally before deploying.
+function vercelHeaders() {
+  const rule = JSON.parse(readFileSync('vercel.json', 'utf8')).headers.find((h) => h.source === '/(.*)');
+  // HSTS and upgrade-insecure-requests would break plain-http localhost.
+  return Object.fromEntries(
+    rule.headers
+      .filter((h) => h.key !== 'Strict-Transport-Security')
+      .map((h) => [h.key, h.value.replace(/;\s*upgrade-insecure-requests/, '')])
+  );
+}
+
 export default defineConfig(({ mode }) => {
   // '' loads every variable from .env, not only VITE_*. They are passed to the
   // dev API only; nothing here reaches the client bundle.
   const env = loadEnv(mode, process.cwd(), '');
   return {
     plugins: [react(), apiDevServer(env)],
+    preview: { port: 4173, strictPort: true, headers: vercelHeaders() },
     server: mode === 'phone' ? phoneServer() : FIXED_PORT,
   };
 });

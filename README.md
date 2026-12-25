@@ -13,7 +13,27 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 - Task 5 (sync): done. Every transcript is saved to Supabase and appears live on every signed-in device.
 - Task 6 (daily use): done. 7-day cleanup, offline queue, edit before copy, auto-copy, tab alert, Groq quota.
 - Task 7 (accuracy): done. Prompt v2 cut WER from 10.6% to 8.3%; `npm run eval:check` guards against regressions.
-- Next: task 8, PWA install, deploy and portfolio card.
+- Task 8 (ship): PWA and Vercel config done; deploy with the steps below.
+
+## Install on the phone (PWA)
+
+The app has a web manifest and a service worker (`public/sw.js`), so it installs like an app and opens with no signal. The service worker caches only the app shell. API calls and Supabase always go to the network, and clips recorded offline wait in the outbox. Once deployed, open the site in Chrome on Android and choose **⋮ → Add to Home screen → Install**. On iPhone, use Safari → Share → **Add to Home Screen**.
+
+## Deploy to Vercel
+
+`vercel.json` sets the build, a 30 s limit for `/api/transcribe`, and security headers: a strict Content-Security-Policy (scripts, styles and connections only to this site and the Supabase project), `Permissions-Policy: microphone=(self)`, HSTS, `nosniff` and `noindex`. `npm run build && npm run preview` serves the production build with the same headers on http://localhost:4173, so policy problems show up before deploying.
+
+1. At https://vercel.com/new import the `speaksync` GitHub repo (grant Vercel access to it if asked). Vercel detects Vite.
+2. Before the first deploy, add Environment Variables (Production and Preview):
+   - `GROQ_API_KEY`
+   - `ALLOWED_GITHUB_IDS` = `103451383`
+   - `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+   - optional `STT_VOCAB`
+3. Deploy. In **Settings → Domains** add `stt.mayank-kushwaha.in` and create the DNS record Vercel shows (a CNAME for `stt`) at your domain's DNS provider.
+4. In Supabase **Authentication → URL Configuration**: set Site URL to `https://stt.mayank-kushwaha.in` and add `https://stt.mayank-kushwaha.in/**` to Redirect URLs. Keep the local entries for development.
+5. Sign in on the PC and the phone at `https://stt.mayank-kushwaha.in`, install it on the phone, then turn off **Allow new users to sign up** in Supabase.
+
+`VITE_*` values are compiled into the page at build time, so redeploy after changing them. If the Supabase project changes, update its address in the Content-Security-Policy in `vercel.json`.
 
 ## Accuracy tuning (task 7)
 
