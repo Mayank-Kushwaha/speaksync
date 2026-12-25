@@ -12,7 +12,7 @@ const BARS = 24;
  * resolves with a message to show (or nothing). status is extra info shown
  * under the controls (queue, quota).
  */
-export default function Recorder({ onAudio, status }) {
+export default function Recorder({ onAudio, status, variant = 'panel' }) {
   const [boost, setBoost] = useState(() => localStorage.getItem(BOOST_KEY) !== 'off');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -56,6 +56,45 @@ export default function Recorder({ onAudio, status }) {
     : busy
       ? 'Turning your voice into text.'
       : 'Tap the mic and speak in English, Hindi or Hinglish.';
+
+  if (variant === 'hero') {
+    // Compact layout for the landing-page hero: big mic, animated bars whose
+    // height follows the live input level, state + timer, boost switch.
+    const amp = recording ? Math.max(0.15, level / 100) : 0;
+    return (
+      <div className={`hrec ${recording ? 'is-live' : ''} ${busy ? 'is-busy' : ''}`}>
+        <button
+          type="button"
+          className="hrec-mic"
+          onClick={toggle}
+          disabled={rec.state === 'starting' || busy}
+          aria-pressed={recording}
+          aria-label={recording ? 'Stop recording' : 'Start recording'}
+        >
+          {recording ? <Stop size={30} weight="fill" /> : <Microphone size={32} weight="fill" />}
+        </button>
+        <div className={`hrec-bars ${recording ? 'moving' : ''}`} style={{ '--amp': amp }} aria-hidden="true">
+          {Array.from({ length: 16 }, (_, i) => (
+            <span key={i} style={{ animationDelay: `${(i % 8) * 85}ms` }} />
+          ))}
+        </div>
+        <p className="hrec-state" aria-live="polite">
+          {state}
+          <span>{formatClock(recording ? rec.elapsedMs : 0)}</span>
+        </p>
+        <label className="switch hrec-boost">
+          <input type="checkbox" checked={boost} disabled={recording} onChange={(e) => setBoostPref(e.target.checked)} />
+          <span className="switch-track" aria-hidden="true" />
+          <span>Voice boost</span>
+        </label>
+        {(rec.error || notice) && (
+          <p role="alert" className="hrec-alert">
+            {rec.error || notice}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <section className={`rec-panel ${recording ? 'is-live' : ''} ${busy ? 'is-busy' : ''}`} aria-label="Recorder">

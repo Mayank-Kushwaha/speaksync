@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   ArrowRight,
   ArrowSquareOut,
@@ -16,6 +16,7 @@ import {
   Waveform,
   WifiSlash,
 } from '@phosphor-icons/react';
+import HeroSkeleton from './HeroSkeleton.jsx';
 import { LINKS } from './links.js';
 import { ThemeToggle } from './theme.jsx';
 import './landing.css';
@@ -79,51 +80,9 @@ function Nav() {
   );
 }
 
-// Live preview built from the app's own styles: a phone recording on the
-// left, the same text arriving on the PC on the right. Example text only.
-function HeroDemo() {
-  return (
-    <div className="demo" aria-label="Example: a clip recorded on a phone appears on a computer">
-      <div className="demo-phone">
-        <div className="demo-label">
-          <DeviceMobile size={16} /> Phone
-        </div>
-        <div className="demo-mic" aria-hidden="true">
-          <Microphone size={30} weight="fill" />
-        </div>
-        <div className="demo-bars" aria-hidden="true">
-          {Array.from({ length: 14 }, (_, i) => (
-            <span key={i} style={{ animationDelay: `${(i % 7) * 90}ms` }} />
-          ))}
-        </div>
-        <p className="demo-hint">Listening</p>
-      </div>
-
-      <div className="demo-link" aria-hidden="true">
-        <span />
-      </div>
-
-      <div className="demo-pc">
-        <div className="demo-label">
-          <Desktop size={16} /> Office PC
-        </div>
-        <div className="item latest fresh demo-card">
-          <span className="badge">New from Android phone</span>
-          <p className="item-text">
-            Login page ka button mobile par chhota hai, usko thoda bada kar do aur dark mode bhi check karo.
-          </p>
-          <div className="row">
-            <span className="btn small demo-copy">
-              <Copy size={16} /> Copy
-            </span>
-            <span className="muted">just now</span>
-          </div>
-        </div>
-        <p className="demo-caption">Example text. Sync takes a second or two.</p>
-      </div>
-    </div>
-  );
-}
+// The working recorder. Loaded as its own chunk (it carries the Supabase
+// client) right after the page paints; the skeleton holds its space meanwhile.
+const HeroRecorder = lazy(() => import('./HeroRecorder.jsx'));
 
 function Hero() {
   return (
@@ -136,7 +95,7 @@ function Hero() {
           <em>Paste</em> on your PC.
         </h1>
         <p className="l-sub">
-          Dictate prompts in English, Hindi or Hinglish. Clean Roman text lands on every signed-in device within seconds.
+          Tap the mic and talk in English, Hindi or Hinglish. Clean Roman text lands on every signed-in device within seconds.
         </p>
         <div className="l-ctas">
           <a className="btn" href={LINKS.fork} {...ext}>
@@ -148,7 +107,15 @@ function Hero() {
         </div>
       </div>
       <div className="l-hero-visual reveal">
-        <HeroDemo />
+        <Suspense
+          fallback={
+            <div className="demo hero-rec">
+              <HeroSkeleton />
+            </div>
+          }
+        >
+          <HeroRecorder />
+        </Suspense>
       </div>
     </section>
   );

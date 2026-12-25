@@ -110,6 +110,11 @@ button {
   transition: transform 120ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
 }
 
+.btn svg,
+button svg {
+  flex-shrink: 0;
+}
+
 .btn:active,
 button:active:not(:disabled) {
   transform: translateY(1px) scale(0.98);
