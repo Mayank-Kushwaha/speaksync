@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ROMAN_PROMPT } from '../lib/prompt.js';
-import { cacheKey, CONFIGS, parseSampleName, pickWinner, selectConfigs, summarize } from '../scripts/eval-lib.mjs';
+import {
+  cacheKey,
+  compareToBaseline,
+  CONFIGS,
+  DEFAULT_CONFIG_IDS,
+  parseSampleName,
+  pickWinner,
+  PRODUCTION_CONFIG_ID,
+  selectConfigs,
+  summarize,
+} from '../scripts/eval-lib.mjs';
 
 test('parseSampleName reads language and volume from the file name', () => {
   assert.deepEqual(parseSampleName('hinglish-quiet-01'), { lang: 'hinglish', volume: 'quiet', group: 'hinglish-quiet' });
@@ -18,6 +28,35 @@ test('cacheKey changes with the setting and is stable for the same input', () =>
 test('selectConfigs rejects unknown setting names', () => {
   assert.equal(selectConfigs('v3/hi').length, 1);
   assert.throws(() => selectConfigs('v3/xx'), /Unknown setting "v3\/xx"/);
+});
+
+test('selectConfigs defaults to the prompt comparison, "all" gives every setting', () => {
+  assert.deepEqual(selectConfigs().map((c) => c.id), DEFAULT_CONFIG_IDS);
+  assert.equal(selectConfigs('all').length, CONFIGS.length);
+});
+
+test('the production setting is large-v3 + language=en with the API prompt', () => {
+  const prod = CONFIGS.find((c) => c.id === PRODUCTION_CONFIG_ID);
+  assert.ok(prod, 'API prompt must match an eval setting');
+  assert.equal(prod.model, 'whisper-large-v3');
+  assert.equal(prod.language, 'en');
+  assert.equal(prod.prompt, ROMAN_PROMPT);
+});
+
+const base = { n: 20, errors: 0, wer: 0.083, cer: 0.019, roman: 1 };
+
+test('compareToBaseline passes equal or better results and small wobbles', () => {
+  assert.equal(compareToBaseline(base, base).ok, true);
+  assert.equal(compareToBaseline({ ...base, wer: 0.07 }, base).ok, true);
+  assert.equal(compareToBaseline({ ...base, wer: 0.1 }, base).ok, true); // within 2 points
+});
+
+test('compareToBaseline fails on real drops, errors, missing recordings or Devanagari', () => {
+  assert.match(compareToBaseline({ ...base, wer: 0.12 }, base).problems.join(), /WER/);
+  assert.match(compareToBaseline({ ...base, cer: 0.04 }, base).problems.join(), /CER/);
+  assert.match(compareToBaseline({ ...base, errors: 1 }, base).problems.join(), /failed/);
+  assert.match(compareToBaseline({ ...base, n: 15 }, base).problems.join(), /15 of 20/);
+  assert.match(compareToBaseline({ ...base, roman: 0.6 }, base).problems.join(), /Roman/);
 });
 
 const row = (config, edits, roman, extra = {}) => ({

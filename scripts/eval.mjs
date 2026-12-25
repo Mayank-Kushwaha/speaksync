@@ -19,10 +19,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { MAX_FILE_BYTES, transcribe } from '../lib/groq.js';
 import { charErrors, rate, romanShare, wordErrors } from '../lib/metrics.js';
+import { DEFAULT_PROMPT_VERSION } from '../lib/prompt.js';
 import {
   AUDIO_TYPES,
   buildReport,
   cacheKey,
+  compareToBaseline,
+  PRODUCTION_CONFIG_ID,
   parseSampleName,
   pct,
   pickWinner,
@@ -78,12 +81,63 @@ const { values: opts, positionals } = parseArgs({
 
 const command = positionals[0] ?? 'run';
 const dir = resolve(opts.dir);
+// Numbers only (no transcripts), so it is safe to commit.
+const BASELINE_FILE = resolve('eval-baseline.json');
 
 if (command === 'init') await init();
 else if (command === 'run') await run();
+else if (command === 'baseline' || command === 'check') await regression(command);
 else {
-  console.error(`Unknown command "${command}". Use "init" or "run".`);
+  console.error(`Unknown command "${command}". Use "init", "run", "baseline" or "check".`);
   process.exitCode = 1;
+}
+
+// baseline: score the production setting and save it as the bar to beat.
+// check: score it again and fail (exit 1) if accuracy dropped. Cached results
+// are reused, so a check costs no quota unless the prompt or recordings change.
+async function regression(mode) {
+  if (!PRODUCTION_CONFIG_ID) {
+    console.error('The API prompt matches no eval setting. Add it to CONFIGS in scripts/eval-lib.mjs.');
+    process.exitCode = 1;
+    return;
+  }
+  const summary = await run({ only: PRODUCTION_CONFIG_ID });
+  const current = summary?.find((s) => s.config === PRODUCTION_CONFIG_ID);
+  if (!current) {
+    process.exitCode = 1;
+    return;
+  }
+
+  if (mode === 'baseline') {
+    const saved = {
+      config: PRODUCTION_CONFIG_ID,
+      promptVersion: DEFAULT_PROMPT_VERSION,
+      n: current.n,
+      wer: current.wer,
+      cer: current.cer,
+      roman: current.roman,
+      savedAt: new Date().toISOString(),
+    };
+    await writeFile(BASELINE_FILE, `${JSON.stringify(saved, null, 2)}\n`);
+    console.log(`Baseline saved: WER ${pct(saved.wer)}, CER ${pct(saved.cer)}, Roman ${pct(saved.roman)} (${saved.n} recordings).`);
+    return;
+  }
+
+  if (!existsSync(BASELINE_FILE)) {
+    console.error('No eval-baseline.json yet. Run "npm run eval:baseline" first.');
+    process.exitCode = 1;
+    return;
+  }
+  const baseline = JSON.parse(await readFile(BASELINE_FILE, 'utf8'));
+  const { ok, problems } = compareToBaseline(current, baseline);
+  console.log(`Baseline (${baseline.promptVersion}): WER ${pct(baseline.wer)}, CER ${pct(baseline.cer)}`);
+  console.log(`Now (${DEFAULT_PROMPT_VERSION}):      WER ${pct(current.wer)}, CER ${pct(current.cer)}, Roman ${pct(current.roman)}`);
+  if (ok) {
+    console.log('PASS: accuracy is at or better than the baseline.');
+  } else {
+    for (const p of problems) console.error(`FAIL: ${p}`);
+    process.exitCode = 1;
+  }
 }
 
 async function init() {
@@ -127,10 +181,10 @@ async function loadSamples() {
   return { samples, skipped };
 }
 
-async function run() {
+async function run({ only } = {}) {
   let configs;
   try {
-    configs = selectConfigs(opts.configs);
+    configs = selectConfigs(only ?? opts.configs);
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;
@@ -235,4 +289,5 @@ async function run() {
   );
   for (const [model, n] of Object.entries(remaining)) console.log(`Groq requests left today for ${model}: ${n}`);
   console.log(`Full report: ${join(dir, 'results.md')}`);
+  return summary;
 }

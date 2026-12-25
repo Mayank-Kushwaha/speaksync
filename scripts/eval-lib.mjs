@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto';
 import { MODELS } from '../lib/groq.js';
 import { corpusRate } from '../lib/metrics.js';
-import { ROMAN_PROMPT } from '../lib/prompt.js';
+import { PROMPTS, ROMAN_PROMPT as DEFAULT_PROMPT } from '../lib/prompt.js';
+
+const ROMAN_PROMPT = PROMPTS.v1;
 
 // Upload types Groq accepts, per its speech-to-text docs.
 export { EXT_TO_MIME as AUDIO_TYPES } from '../lib/audio-types.js';
@@ -16,10 +18,36 @@ export const CONFIGS = [
   { id: 'turbo/auto+prompt', model: MODELS.fast, language: null, prompt: ROMAN_PROMPT },
   { id: 'v3/hi', model: MODELS.accurate, language: 'hi', prompt: null },
   { id: 'turbo/hi', model: MODELS.fast, language: 'hi', prompt: null },
+  // Task 7: same as v3/en+prompt with the everyday-Hindi prompt.
+  { id: 'v3/en+prompt2', model: MODELS.accurate, language: 'en', prompt: PROMPTS.v2 },
 ];
 
+// Settings compared by default: task 1 kept every option; from task 7 on only
+// large-v3 + language=en is in use, so the default run compares prompts.
+export const DEFAULT_CONFIG_IDS = ['v3/en+prompt', 'v3/en+prompt2'];
+
+// The setting the API actually uses: large-v3, language=en, default prompt.
+export const PRODUCTION_CONFIG_ID = CONFIGS.find(
+  (c) => c.model === MODELS.accurate && c.language === 'en' && c.prompt === DEFAULT_PROMPT
+)?.id;
+
+/**
+ * Compare a production run against the saved baseline. Small tolerances absorb
+ * one-word wobbles; anything worse fails.
+ */
+export function compareToBaseline(current, baseline, { werSlack = 0.02, cerSlack = 0.01, minRoman = 0.95 } = {}) {
+  const problems = [];
+  if (current.errors > 0) problems.push(`${current.errors} request(s) failed`);
+  if (current.n < baseline.n) problems.push(`only ${current.n} of ${baseline.n} recordings were scored`);
+  if (current.wer > baseline.wer + werSlack) problems.push(`WER ${pct(current.wer)} is worse than the baseline ${pct(baseline.wer)}`);
+  if (current.cer > baseline.cer + cerSlack) problems.push(`CER ${pct(current.cer)} is worse than the baseline ${pct(baseline.cer)}`);
+  if (current.roman == null || current.roman < minRoman) problems.push(`Roman output ${pct(current.roman)} is under ${pct(minRoman)}`);
+  return { ok: problems.length === 0, problems };
+}
+
 export function selectConfigs(list) {
-  if (!list) return CONFIGS;
+  if (!list) return CONFIGS.filter((c) => DEFAULT_CONFIG_IDS.includes(c.id));
+  if (list === 'all') return CONFIGS;
   return list.split(',').map((raw) => {
     const id = raw.trim();
     const found = CONFIGS.find((c) => c.id === id);

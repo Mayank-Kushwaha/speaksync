@@ -16,6 +16,8 @@
     "test": "node --test",
     "eval": "node scripts/eval.mjs run",
     "eval:init": "node scripts/eval.mjs init",
+    "eval:baseline": "node scripts/eval.mjs baseline",
+    "eval:check": "node scripts/eval.mjs check",
     "check-key": "node scripts/check-key.mjs"
   },
   "dependencies": {

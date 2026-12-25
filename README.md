@@ -12,7 +12,32 @@ I speak a prompt into my phone, and when I stop, the text shows up on every devi
 - Task 4 (sign-in): done. GitHub sign-in through Supabase; the API only serves GitHub accounts on `ALLOWED_GITHUB_IDS`.
 - Task 5 (sync): done. Every transcript is saved to Supabase and appears live on every signed-in device.
 - Task 6 (daily use): done. 7-day cleanup, offline queue, edit before copy, auto-copy, tab alert, Groq quota.
-- Next: task 7, quiet-voice and accuracy tuning.
+- Task 7 (accuracy): done. Prompt v2 cut WER from 10.6% to 8.3%; `npm run eval:check` guards against regressions.
+- Next: task 8, PWA install, deploy and portfolio card.
+
+## Accuracy tuning (task 7)
+
+Prompt v2 (`lib/prompt.js`) adds everyday Hindi in Roman script to the tech Hinglish of v1. The phrases are general, not copied from the test sentences. Same 20 recordings, `whisper-large-v3`, `language=en`:
+
+| Group | v1 | v2 |
+|---|---|---|
+| All (WER / CER) | 10.6% / 2.4% | **8.3% / 1.9%** |
+| hi-normal | 37.5% | 20.8% |
+| hi-whisper | 25.0% | 10.0% |
+| hinglish-whisper | 17.4% | 13.0% |
+| en-whisper | 0.0% | 4.2% ("import" heard as "input") |
+| hinglish-quiet | 2.4% | 4.9% ("aa" heard as "a") |
+
+Both stay at 100% Roman script. Fixed by v2: "pehre" → "pehle", "hun/ho" → "hoon", "baat mein" → "baad mein", "pilkul" → "bilkul", "hai" → "hain". Still wrong: "main" (I) often comes out as "mein" (in), and whispered "badalna" as "padal na".
+
+### Regression check
+
+```bash
+npm run eval:baseline   # save the current production score to eval-baseline.json (committed, numbers only)
+npm run eval:check      # re-score and exit 1 if WER rises over 2 points, CER over 1 point, or Roman drops under 95%
+```
+
+Results are cached per recording and prompt, so a check costs no Groq quota unless the prompt or the recordings change. Run it after any change to the prompt or cleanup.
 
 ## Daily-use features
 
